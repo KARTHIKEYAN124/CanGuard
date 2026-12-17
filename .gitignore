@@ -2,3 +2,7 @@
 /results/*
 /data/hcrl/*
 !/data/hcrl/README.md
+/.venv/
+/.streamlit/secrets.toml
+__pycache__/
+*.py[cod]
