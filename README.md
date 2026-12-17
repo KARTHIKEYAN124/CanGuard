@@ -36,6 +36,50 @@ For a Visual Studio generator, add `--config Release` to the build command and `
 
 The arguments after the output directory are the window duration in whole milliseconds, the mode, and, for parallel modes, the worker count and queue capacity. `run-auto` fits a profile for the selected duration before running detection. To reuse a saved profile, use `train` followed by `run` with the same duration. Run `./build/canguard.exe --help` for command syntax.
 
+## Video, CSV, and OCR analysis
+
+The optional Streamlit app measures motion in a driving video, converts visible CAN frame text to
+a CAN CSV with Tesseract OCR, and runs that capture through this repository's CANGuard CLI.
+It also accepts previously exported motion and CAN CSV files independently of a video.
+
+Build CANGuard first, then install the app dependencies and launch the UI:
+
+```powershell
+python -m pip install -r requirements-streamlit.txt
+python -m streamlit run streamlit_app.py
+```
+
+In the app, select a video, a motion-measurements CSV, a CAN traffic CSV, or a combination. Click
+**Analyze video / uploaded CSVs**. Video analysis produces a downloadable `video_frames.csv`;
+uploading that file later restores its motion summary and timeline. CAN analysis produces a
+downloadable copy of the input CSV plus predictions, alerts, metrics, and data-quality reports
+under `results/video-can-*`.
+
+Motion CSVs (`frame`, `timestamp_seconds`, `changed_pixels_percent`, `motion_detected`) contain
+video measurements only and are not CAN logs. For CAN analysis, upload HCRL-format traffic rows
+with timestamps, CAN IDs, DLCs, payload bytes, and optional `R`/`T` labels. The app uses the
+bundled demo training and validation captures to fit the detector before evaluating the uploaded
+CAN capture.
+
+For OCR, install Tesseract OCR. On Windows, the app checks `PATH` and the standard
+`C:\Program Files\Tesseract-OCR` directory:
+
+```powershell
+winget install --id UB-Mannheim.TesseractOCR -e
+```
+
+Enable **Extract visible CAN rows from video**. OCR works only when complete CAN frame rows are
+legible in the video, for example:
+
+```text
+Timestamp: 12.345 ID: 0350 000 DLC: 2 05 28
+```
+
+The included [CAN overlay sample video](data/demo/can_overlay_demo.mp4) contains five readable
+rows for testing. OCR cannot determine whether a frame is an attack, so extracted rows remain
+unlabeled; the app reports predictions and alerts but does not claim precision/recall/F1 without
+ground-truth labels. A driving video without visible CAN rows needs a separate CAN CSV.
+
 ## Run the HCRL assessment
 
 Obtain the HCRL Car-Hacking Dataset archive. The importer uses Python 3 and extracts the raw captures to `data/hcrl`. It prepares the first 200,000 Fuzzy frames for validation and the first 200,000 DoS frames for the performance benchmark. The full normal recording is used for training. The full DoS, RPM, and gear captures are held out for detection evaluation. [HCRL Car-Hacking Dataset and citation](https://ocslab.hksecurity.net/Datasets/car-hacking-dataset/)
@@ -81,7 +125,9 @@ One benchmark run produced 288 measurements. At 100 ms, median end-to-end throug
 | `src/` and `include/` | C++ implementation and interfaces |
 | `tests/` | Automated checks and parser fixtures |
 | `data/` | Bundled demo and [HCRL dataset layout](data/hcrl/README.md) |
-| `scripts/` | Dataset import and excerpt preparation |
+| `scripts/` | Dataset import, excerpt preparation, and video/OCR helpers |
+| `streamlit_app.py` | Optional video, CSV, motion, and CAN analysis UI |
+| `requirements-streamlit.txt` | Optional Python dependencies for the UI |
 | `build/` and `results/` | Local build output and generated reports |
 
 The repository tracks source code, documentation, and small fixtures. Raw HCRL captures, build output, and generated reports are ignored.
